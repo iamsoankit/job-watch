@@ -3,7 +3,7 @@ from html.parser import HTMLParser
 import re
 from urllib.parse import urlencode
 
-from job_sources import SourceError, SourceTruncatedError, _date, _request, _segment
+from job_sources import SourceError, SourceTruncatedError, _date, _deadline, _request, _segment
 
 
 API_URL = (
@@ -156,7 +156,7 @@ def fetch_amex(src):
                     detail.get("ExternalPostedStartDate") or summary.get("PostedDate")
                 ),
                 "source_id": job_id,
-                "deadline": _date(detail.get("ExternalPostedEndDate")),
+                "deadline": _deadline(detail.get("ExternalPostedEndDate")),
             }
             if len(seen) >= max_jobs and len(seen) < total:
                 raise SourceTruncatedError(

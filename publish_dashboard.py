@@ -100,13 +100,18 @@ def build_snapshot(state, published_at=None):
     for job in state.get('jobs', []):
         if not isinstance(job, dict) or job.get('active') is not True or not public_url(job.get('url')):
             continue
-        if not job_watch.experience_allowed(job_watch.experience(job.get('description', ''))):
+        if state.get('last_scan') and job.get('last_seen') != state['last_scan']:
             continue
-        posted = job_watch.parsed_date(job.get('posted_at'))
-        age_seconds = (as_of - posted).total_seconds() if posted else None
-        if age_seconds is None or age_seconds < 0 or age_seconds > max_age_days * 86400:
+        if not job_watch.qualified(job_watch.experience(job.get('description', '')), settings, strict=True):
             continue
-        jobs.append(public_job_fields(job, as_of))
+        policy = {**settings, 'include_unknown_date': False, 'max_age_days': max_age_days}
+        if not job_watch.in_window(job, policy, as_of):
+            continue
+        item = public_job_fields(job, as_of)
+        days = job_watch.closing_days(job, as_of)
+        if days is not None and days <= settings.get('deadline_window_days', 0):
+            item['closing_soon'] = True
+        jobs.append(item)
 
     sources = []
     for source in state.get('sources', []):
@@ -140,6 +145,21 @@ def build_snapshot(state, published_at=None):
     }
 
 
+def daily_report(snapshot):
+    as_of = job_watch.parsed_date(snapshot['automation']['published_at'])
+    fields = ('source', 'title', 'location', 'url', 'posted_at', 'deadline', 'closing_soon')
+    rows = []
+    for job in snapshot['jobs']:
+        row = {key: job.get(key) for key in fields}
+        row['experience'] = job['experience']['label']
+        row['days_left'] = job_watch.closing_days(job, as_of)
+        rows.append(row)
+    rows.sort(key=lambda row: row['days_left'] if row['days_left'] is not None else 99999)
+    return {'date_ist': as_of.astimezone(job_watch.IST).date().isoformat(),
+            'last_scan': snapshot['last_scan'], 'count': len(rows), 'jobs': rows,
+            'sources': {s['name']: s.get('status') for s in snapshot['sources'] if s.get('name')}}
+
+
 def publish(output_dir, state=None, static_dir=STATIC_DIR, published_at=None):
     output_dir = Path(output_dir)
     static_dir = Path(static_dir)
@@ -166,6 +186,7 @@ def publish(output_dir, state=None, static_dir=STATIC_DIR, published_at=None):
 
     snapshot = build_snapshot(job_watch.state() if state is None else state, published_at)
     (output_dir / 'state.json').write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    (output_dir / 'daily.json').write_text(json.dumps(daily_report(snapshot), indent=2) + '\n', encoding='utf-8')
     (output_dir / '.nojekyll').touch()
     return snapshot
 

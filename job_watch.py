@@ -48,7 +48,8 @@ def validate_config(cfg):
     for key in ('include_title_keywords', 'exclude_title_keywords', 'locations'):
         if not isinstance(cfg.get(key), list) or any(not isinstance(x, str) or not x.strip() for x in cfg[key]):
             raise ValueError(f'{key} must be a list of nonempty strings.')
-    for key, default, upper in [('max_experience', 2, 20), ('max_age_days', 14, 3650), ('auto_scan_minutes', 30, 1440)]:
+    for key, default, upper in [('candidate_years', 0, 2), ('deadline_window_days', 0, 30),
+                                ('max_experience', 2, 20), ('max_age_days', 14, 3650), ('auto_scan_minutes', 30, 1440)]:
         value = cfg.get(key, default)
         if type(value) is not int or not 0 <= value <= upper:
             raise ValueError(f'{key} must be an integer between 0 and {upper}.')
@@ -168,9 +169,12 @@ def experience(text):
             'label': 'Experience not confirmed — review posting'}
 
 
-def experience_allowed(exp, maximum=2, allow_unknown=False):
+def experience_allowed(exp, maximum=2, allow_unknown=False, candidate_years=0):
     if exp['minimum'] is None:
         return allow_unknown
+    if candidate_years:
+        return (exp['minimum'] <= min(candidate_years, maximum)
+                and exp['maximum'] <= maximum + 1)
     if exp['minimum'] != 0 or exp['maximum'] > maximum:
         return False
     return allow_unknown or not exp['open_ended']
@@ -182,6 +186,39 @@ def parsed_date(value):
         return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
     except (ValueError, TypeError):
         return None
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
+def closing_days(job, as_of):
+    raw = job.get('deadline')
+    end = parsed_date(raw)
+    if not end:
+        return None
+    if len(str(raw)) != 10 and end <= as_of:
+        return -1
+    return (end.astimezone(IST).date() - as_of.astimezone(IST).date()).days
+
+
+def in_window(job, cfg, as_of):
+    days = closing_days(job, as_of)
+    posted = parsed_date(job.get('posted_at'))
+    if (days is not None and days < 0) or (posted and posted > as_of):
+        return False
+    window = cfg.get('deadline_window_days', 0)
+    if window and days is not None and days <= window:
+        return True
+    if not posted:
+        return cfg.get('include_unknown_date', True)
+    limit = cfg.get('max_age_days', 14)
+    return not limit or (as_of.astimezone(IST).date() - posted.astimezone(IST).date()).days < limit
+
+
+def qualified(exp, cfg, strict=False):
+    return experience_allowed(exp, cfg.get('max_experience', 2),
+                              not strict and cfg.get('include_unknown_experience', False),
+                              cfg.get('candidate_years', 0))
 
 
 def evaluate(job, cfg):
@@ -203,21 +240,11 @@ def evaluate(job, cfg):
     if loc and cfg['locations'] and not any(contains(loc, x) for x in cfg['locations']):
         return None
     exp = experience(job.get('description', ''))
-    if not experience_allowed(exp, cfg.get('max_experience', 2), cfg.get('include_unknown_experience', False)):
+    as_of = datetime.now(timezone.utc)
+    if not qualified(exp, cfg) or not in_window(job, cfg, as_of):
         return None
     posted = parsed_date(job.get('posted_at'))
-    if posted and posted > datetime.now(timezone.utc) + timedelta(days=1):
-        return None
-    if not posted and not cfg.get('include_unknown_date', True):
-        return None
-    deadline = parsed_date(job.get('deadline'))
-    if deadline and len(str(job.get('deadline', ''))) == 10:
-        deadline += timedelta(days=1)
-    if deadline and deadline < datetime.now(timezone.utc):
-        return None
-    age = max(0, (datetime.now(timezone.utc) - posted).total_seconds() / 86400) if posted else None
-    if age is not None and cfg.get('max_age_days', 14) and age > cfg.get('max_age_days', 14):
-        return None
+    age = (as_of - posted).total_seconds() / 86400 if posted else None
     local = any(contains(loc, x) for x in ['delhi', 'ncr', 'gurgaon', 'gurugram', 'noida', 'faridabad', 'ghaziabad'])
     junior = any(contains(title, x) for x in ['junior', 'graduate', 'trainee', 'intern', 'associate', 'engineer i', 'fresher', 'apprentice'])
     reasons = ['Delhi NCR location' if local else 'Location matches preferences']
@@ -451,9 +478,10 @@ def scan(dry_run=False, locked=False):
 def send_notifications():
     snapshot = state()
     jobs = [j for j in snapshot['jobs'] if not j['notified_at'] and j['active'] and j['status'] not in {'archived', 'rejected', 'applied', 'interview'}
-            and experience_allowed(experience(j.get('description', '')))]
+            and (not snapshot.get('last_scan') or j.get('last_seen') == snapshot['last_scan'])
+            and qualified(experience(j.get('description', '')), snapshot.get('settings', {}), strict=True)]
     errors = [s for s in snapshot['sources'] if s['status'] == 'error']
-    if not jobs and not errors:
+    if not jobs:
         return 0
     user, password = os.environ.get('EMAIL_USER'), os.environ.get('EMAIL_APP_PASSWORD')
     to = os.environ.get('EMAIL_TO') or user
@@ -464,7 +492,7 @@ def send_notifications():
     msg['Subject'] = f'Job watch: {len(jobs)} new matches, {len(errors)} source issues'
     lines = ['Review actual requirements before applying. First seen is not the publication date.', '']
     for j in sorted(jobs, key=lambda j: j['score'], reverse=True):
-        lines.extend([f"{j['title']} — {j['source']} | {j['location']}", f"Score {j['score']} · {j['experience']['label']}", j['url'], ''])
+        lines.extend([f"{j['title']} — {j['source']} | {j['location']}", f"Score {j['score']} · {j['experience']['label']}", f"Posted {j.get('posted_at') or 'unknown'} · Deadline {j.get('deadline') or 'not listed'}", j['url'], ''])
     lines += ['Source issues: ' + s['name'] + ': ' + s['error'] for s in errors]
     msg.set_content('\n'.join(lines))
     with smtplib.SMTP_SSL('smtp.gmail.com', 465, context=ssl.create_default_context(), timeout=30) as smtp:

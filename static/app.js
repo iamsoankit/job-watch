@@ -61,9 +61,15 @@
     const ageLimit = $('#posted-age-filter').value;
     const includeUnknownDate = $('#include-unknown-date').checked;
     jobs = jobs.filter((job) => {
+      const now = Date.now();
+      const day = (ms) => Math.floor((ms + 19800000) / 86400000); // India time
+      const end = asDate(job.deadline?.length === 10 ? job.deadline + 'T23:59:59.999+05:30' : job.deadline);
+      if (end && end.getTime() <= now) return false;
+      const windowDays = state.settings?.deadline_window_days ?? 7;
+      if (end && windowDays && day(end.getTime()) - day(now) <= windowDays) return true;
       const date = asDate(job.posted_at);
       if (!date) return includeUnknownDate;
-      return ageLimit === 'all' || (Date.now() - date.getTime()) / 86400000 <= Number(ageLimit);
+      return ageLimit === 'all' || day(now) - day(date.getTime()) < Number(ageLimit);
     });
     if (term) jobs = jobs.filter((job) => [job.title, job.source, job.location, job.description, ...(job.reasons || []), ...listValue(job.profile_matches), ...listValue(job.profile_gaps)].some((value) => String(value || '').toLowerCase().includes(term)));
     jobs.sort((a, b) => sort === 'score' ? (Number(b.score) || 0) - (Number(a.score) || 0) || (asDate(b.first_seen)?.getTime() || 0) - (asDate(a.first_seen)?.getTime() || 0) : sort === 'title' ? String(a.title || '').localeCompare(String(b.title || '')) : (asDate(b.first_seen)?.getTime() || asDate(b.posted_at)?.getTime() || 0) - (asDate(a.first_seen)?.getTime() || asDate(a.posted_at)?.getTime() || 0));
@@ -73,7 +79,7 @@
       const noJobs = state.loaded && !activeJobs().length && $('#job-scope').value !== 'all';
       const hasNoRecentMatches = noJobs && Boolean(asDate(state.lastScan));
       const emptyCopy = hasNoRecentMatches
-        ? 'The last scan found no recent matches for the current India/NCR, up to 2 years experience, and 14-day posting window. Adjust preferences or posting-date controls, or include unknown posting dates to broaden the search.'
+        ? 'The last scan found no recent matches for the current India/NCR, up to 2 years experience, and posting or closing date filters. Adjust preferences or posting-date controls, or include unknown posting dates to broaden the search.'
         : state.readOnly ? 'The published discovery view refreshes automatically. Check the official company pages below for current openings.' : 'Run a scan to check your configured career sources. You can also tune your preferences or explore career pages below.';
       const emptyAction = noJobs && state.readOnly ? '' : noJobs ? '<button class="button button-primary" type="button" data-action="scan">Scan your sources</button>' : '<button class="action-button" type="button" data-action="clear-filters">Clear filters</button>';
       const heading = hasNoRecentMatches ? 'No recent matches found.' : noJobs ? 'Your search starts here.' : 'No roles match this view.';
@@ -96,7 +102,7 @@
       const eligibility = job.eligibility === 'confirmed' ? 'Eligibility signals fit' : 'Review eligibility on employer page';
       const selectOptions = ['new', 'saved', 'applied', 'interview', 'rejected', 'archived'].map((value) => `<option value="${value}" ${job.status === value ? 'selected' : ''}>${statusName(value)}</option>`).join('');
       const trackActions = state.readOnly ? '' : `<button class="action-button ${job.status === 'saved' ? 'is-saved' : ''}" type="button" data-action="save" aria-pressed="${job.status === 'saved'}">${icon('bookmark')} ${job.status === 'saved' ? 'Saved' : 'Save'}</button>${job.status !== 'applied' ? '<button class="action-button" type="button" data-action="applied">Mark applied</button>' : ''}<button class="notes-toggle" type="button" data-action="notes" aria-expanded="false">${job.notes ? 'Edit note' : '+ Note'}</button><label class="sr-only" for="status-${id}">Update status for ${escapeHTML(job.title || 'role')}</label><select class="job-status" id="status-${id}" data-action="status">${selectOptions}</select>`;
-      return `<article class="job-card" data-job-id="${id}"><div class="job-card-main"><div class="job-heading"><p class="company-name">${escapeHTML(job.source || 'Career source')}</p><h3 class="job-title">${escapeHTML(job.title || 'Untitled role')}</h3><div class="job-meta"><span>${icon('pin')} ${escapeHTML(job.location || 'Location not provided')}</span><span>${icon('clock')} Posted ${escapeHTML(posted)}${escapeHTML(dateBasis)}</span><span>Discovered ${escapeHTML(discovered)}</span><span>${escapeHTML(experience)}</span></div></div>${Number.isFinite(score) ? `<span class="job-score"><b>${Math.round(score)} / 100</b> priority</span>` : ''}</div>${reasons || matches || gaps ? `<div class="job-reasons">${reasons}${matches}${gaps}</div>` : ''}<p class="eligibility-note">${escapeHTML(eligibility)}${job.eligibility === 'review' ? ` · ${escapeHTML(listValue(job.reasons).join('; '))}` : ''}</p><p class="eligibility-note profile-note">${escapeHTML(profileLabel)}</p>${description}<div class="job-actions">${apply}${trackActions}</div><div class="notes-host"></div></article>`;
+      return `<article class="job-card" data-job-id="${id}"><div class="job-card-main"><div class="job-heading"><p class="company-name">${escapeHTML(job.source || 'Career source')}</p><h3 class="job-title">${escapeHTML(job.title || 'Untitled role')}</h3><div class="job-meta"><span>${icon('pin')} ${escapeHTML(job.location || 'Location not provided')}</span><span>${icon('clock')} Posted ${escapeHTML(posted)}${escapeHTML(dateBasis)}</span><span>Discovered ${escapeHTML(discovered)}</span><span>${escapeHTML(experience)}</span>${job.deadline ? `<span>Closes ${escapeHTML(job.deadline)}</span>` : ''}</div></div>${Number.isFinite(score) ? `<span class="job-score"><b>${Math.round(score)} / 100</b> priority</span>` : ''}</div>${reasons || matches || gaps ? `<div class="job-reasons">${reasons}${matches}${gaps}</div>` : ''}<p class="eligibility-note">${escapeHTML(eligibility)}${job.eligibility === 'review' ? ` · ${escapeHTML(listValue(job.reasons).join('; '))}` : ''}</p><p class="eligibility-note profile-note">${escapeHTML(profileLabel)}</p>${description}<div class="job-actions">${apply}${trackActions}</div><div class="notes-host"></div></article>`;
     }).join('');
     list.setAttribute('aria-busy', 'false');
   }
@@ -158,10 +164,10 @@
     const maxExperience = settings.max_experience ?? settings.maximum_experience ?? 2;
     $('#max-experience').value = maxExperience;
     $('#profile-skills').value = listValue(settings.profile?.skills).join(', ');
-    $('#max-age-days').value = settings.max_age_days ?? 14;
+    $('#max-age-days').value = settings.max_age_days ?? 7;
     $('#include-unknown-experience').checked = Boolean(settings.include_unknown_experience);
     $('#include-unknown-date-setting').checked = Boolean(settings.include_unknown_date);
-    $('#posted-age-filter').value = ['7', '14'].includes(String(settings.max_age_days ?? 14)) ? String(settings.max_age_days ?? 14) : 'all';
+    $('#posted-age-filter').value = ['7', '14'].includes(String(settings.max_age_days ?? 7)) ? String(settings.max_age_days ?? 7) : 'all';
     $('#include-unknown-date').checked = Boolean(settings.include_unknown_date);
     $('#sources-json').value = JSON.stringify(settings.sources || [], null, 2);
   }

@@ -26,7 +26,20 @@
     "operations associate",
     "process analytics",
     "generative ai",
-    "artificial intelligence"
+    "artificial intelligence",
+    "reporting analyst",
+    "business intelligence",
+    "application support",
+    "sql",
+    "quality assurance",
+    "analytics analyst",
+    "product operations",
+    "data operations",
+    "testing analyst",
+    "research analyst",
+    "data quality",
+    "associate analyst",
+    "assoc analyst"
   ],
   "exclude_title_keywords": [
     "senior",
@@ -55,7 +68,7 @@
   "max_experience": 2,
   "include_unknown_experience": false,
   "include_unknown_location": false,
-  "max_age_days": 14,
+  "max_age_days": 7,
   "sources": [
     {
       "name": "S&P Global",
@@ -166,13 +179,6 @@
       "reason": "Official Gurugram jobs page verified; no supported public feed adapter confirmed."
     },
     {
-      "name": "BlackRock",
-      "type": "manual",
-      "country": "India",
-      "career_url": "https://careers.blackrock.com/location/gurgaon-haryana-india-jobs/45831/1269750-1270260-1270642/4",
-      "reason": "Official Gurgaon jobs page verified; no supported public feed adapter confirmed."
-    },
-    {
       "name": "Expedia Group",
       "type": "manual",
       "country": "India",
@@ -201,18 +207,91 @@
       "reason": "Official career page included for coverage; no automated feed adapter is configured. Select India/NCR and entry-level filters on the site."
     },
     {
-      "name": "Genpact",
-      "type": "manual",
-      "country": "India",
-      "career_url": "https://www.genpact.com/careers",
-      "reason": "Official career page included for coverage; no automated feed adapter is configured. Select India/NCR and entry-level filters on the site."
-    },
-    {
       "name": "Michelin",
       "type": "manual",
       "country": "India",
       "career_url": "https://jobs.michelin.in/find-your-jobs-with-michelin",
       "reason": "Official career page included for coverage; no automated feed adapter is configured. Select India/NCR and entry-level filters on the site."
+    },
+    {
+      "name": "United Airlines",
+      "type": "workday",
+      "base": "https://united.wd108.myworkdayjobs.com",
+      "tenant": "united",
+      "site": "India_External",
+      "country": "India",
+      "search": "",
+      "max_jobs": 100
+    },
+    {
+      "name": "Barclays",
+      "type": "workday",
+      "base": "https://barclays.wd3.myworkdayjobs.com",
+      "tenant": "barclays",
+      "site": "External_Career_Site_Barclays",
+      "country": "India",
+      "search": "Noida",
+      "max_jobs": 100
+    },
+    {
+      "name": "BlackRock",
+      "type": "workday",
+      "base": "https://blackrock.wd1.myworkdayjobs.com",
+      "tenant": "blackrock",
+      "site": "BlackRock_Professional",
+      "country": "India",
+      "search": "Gurgaon",
+      "max_jobs": 100
+    },
+    {
+      "name": "Mobility Global",
+      "type": "workday",
+      "base": "https://mobility.wd503.myworkdayjobs.com",
+      "tenant": "mobility",
+      "site": "mobility",
+      "country": "India",
+      "search": "",
+      "max_jobs": 100
+    },
+    {
+      "name": "Genpact",
+      "type": "workday",
+      "base": "https://genpact.wd108.myworkdayjobs.com",
+      "tenant": "genpact",
+      "site": "External_Careers",
+      "country": "India",
+      "search": "Gurugram",
+      "max_jobs": 100
+    },
+    {
+      "name": "Ameriprise",
+      "type": "workday",
+      "base": "https://ameriprise.wd5.myworkdayjobs.com",
+      "tenant": "ameriprise",
+      "site": "Ameriprise",
+      "country": "India",
+      "search": "Gurugram",
+      "max_jobs": 100
+    },
+    {
+      "name": "Bank of America",
+      "type": "workday",
+      "base": "https://ghr.wd1.myworkdayjobs.com",
+      "tenant": "ghr",
+      "site": "lateral-ba_continuum",
+      "country": "India",
+      "search": "Gurugram",
+      "max_jobs": 100
+    },
+    {
+      "name": "Empower",
+      "type": "workday",
+      "base": "https://empower.wd12.myworkdayjobs.com",
+      "tenant": "empower",
+      "site": "empower",
+      "country": "India",
+      "search": "Gurugram",
+      "max_jobs": 100
     }
   ],
   "include_unknown_date": false,
@@ -220,5 +299,7 @@
   "auto_scan_minutes": 30,
   "profile": {
     "skills": []
-  }
+  },
+  "deadline_window_days": 7,
+  "candidate_years": 1
 }

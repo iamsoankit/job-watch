@@ -83,6 +83,12 @@ def _official_url(value, provider, label):
     return value.rstrip("/")
 
 
+def _deadline(value):
+    # Preserve a date-only cutoff through the entire closing day.
+    result = _date(value)
+    return value if result and isinstance(value, str) and len(value) == 10 else result
+
+
 def _date(value):
     """Return a valid ISO date/time representation or an empty string."""
     if value in (None, ""):
@@ -153,7 +159,7 @@ def fetch_greenhouse(src):
             item.get("content"), posted_at=item.get("first_published"), source_id=item.get("id"),
             updated_at=item.get("updated_at"),
         )
-        job['deadline'] = _date(item.get('application_deadline'))
+        job['deadline'] = _deadline(item.get('application_deadline'))
         for field in item.get('metadata') or []:
             if field.get('name', '').lower() == 'country' and isinstance(field.get('value'), str):
                 job['country'] = field['value']
@@ -232,7 +238,7 @@ def enrich_workday(src, job):
     return {**job, 'description': info.get('jobDescription', ''), 'location': location,
             'posted_at': _date(info.get('startDate')), 'date_basis': 'published' if info.get('startDate') else 'unknown',
             'country': country.get('descriptor', '') if isinstance(country, dict) else str(country),
-            'deadline': _date(info.get('endDate'))}
+            'deadline': _deadline(info.get('endDate'))}
 
 
 def _country_filter(facets, country):
