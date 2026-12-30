@@ -408,7 +408,10 @@ def in_india(job):
         'ahmedabad', 'chandigarh', 'kochi', 'coimbatore', 'jaipur', 'mohali', 'nagpur'))
 
 
-def collect(src, cfg=None):
+def collect(src, cfg=None, rejected=None):
+    # Keep only fingerprints of recent negative checks. Live matches always refresh.
+    rejected = rejected if rejected is not None else {}
+    policy = json.dumps({k: v for k, v in (cfg or {}).items() if k not in ('profile', 'sources')}, sort_keys=True)
     jobs = []
     error = None
     try:
@@ -421,7 +424,12 @@ def collect(src, cfg=None):
                     preview_cfg['include_unknown_location'] = True
                 if evaluate(preview_job, preview_cfg) is not None:
                     from job_sources import enrich_workday
+                    fingerprint = hashlib.sha256((policy + json.dumps(job, sort_keys=True)).encode()).hexdigest()
+                    if fingerprint in rejected:
+                        continue
                     job = enrich_workday(src, job)
+                    if not evaluate(job, cfg):
+                        rejected[fingerprint] = now()
             if src.get('country') == 'India' and not in_india(job):
                 continue
             jobs.append({**job, 'source': src['name']})
@@ -452,8 +460,14 @@ def scan(dry_run=False, locked=False):
         cfg = load_config()
         matches = []
         health = [{'name': src['name'], 'type': 'manual', 'status': 'manual', 'coverage': 'manual', 'career_url': src['career_url'], 'country': 'India', 'date_support': 'unknown', 'error': src.get('reason', 'Official career search requires a manual check; not scanned automatically.'), 'count': 0, 'matched': 0, 'checked_at': None} for src in cfg['sources'] if src['type'] == 'manual']
+        rejected = {}
+        if not dry_run:
+            with db() as conn:
+                cutoff = datetime.now(timezone.utc) - timedelta(hours=4)
+                rejected = {key: value for key, value in get_meta(conn, 'recent_rejections', {}).items()
+                            if parsed_date(value) and parsed_date(value) >= cutoff}
         with ThreadPoolExecutor(max_workers=min(6, len(cfg['sources']))) as pool:
-            futures = {pool.submit(collect, src, cfg): src for src in cfg['sources'] if src['type'] != 'manual'}
+            futures = {pool.submit(collect, src, cfg, rejected): src for src in cfg['sources'] if src['type'] != 'manual'}
             for future in as_completed(futures):
                 src = futures[future]
                 raw, error = future.result()
@@ -476,6 +490,7 @@ def scan(dry_run=False, locked=False):
                     conn.execute('''INSERT INTO jobs(id,payload,first_seen,last_seen) VALUES (?,?,?,?)
                         ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,last_seen=excluded.last_seen,active=1''', (key, json.dumps(stored), timestamp, timestamp))
                 set_meta(conn, 'sources', health)
+                set_meta(conn, 'recent_rejections', rejected)
                 set_meta(conn, 'last_scan', timestamp)
         return matches, health
     finally:

@@ -87,7 +87,19 @@
       "name": "ZS Associates",
       "type": "zs",
       "country": "India",
-      "career_url": "https://jobs.zs.com/jobs?country=India"
+      "career_url": "https://jobs.zs.com/all/jobs?page=1&country=India"
+    },
+    {
+      "name": "BlackRock",
+      "type": "workday",
+      "base": "https://blackrock.wd1.myworkdayjobs.com",
+      "tenant": "blackrock",
+      "site": "BlackRock_Professional",
+      "country": "India",
+      "search": "Gurgaon",
+      "max_jobs": 100,
+      "fallback": "blackrock",
+      "career_url": "https://careers.blackrock.com/search-jobs/Gurgaon"
     },
     {
       "name": "Anaplan",
@@ -243,18 +255,6 @@
       "max_jobs": 100
     },
     {
-      "name": "BlackRock",
-      "type": "workday",
-      "base": "https://blackrock.wd1.myworkdayjobs.com",
-      "tenant": "blackrock",
-      "site": "BlackRock_Professional",
-      "country": "India",
-      "search": "Gurgaon",
-      "max_jobs": 100,
-      "fallback": "blackrock",
-      "career_url": "https://careers.blackrock.com/search-jobs/Gurgaon"
-    },
-    {
       "name": "Mobility Global",
       "type": "workday",
       "base": "https://mobility.wd503.myworkdayjobs.com",
@@ -302,6 +302,26 @@
       "site": "empower",
       "country": "India",
       "search": "Gurugram",
+      "max_jobs": 100
+    },
+    {
+      "name": "JLL",
+      "type": "workday",
+      "tenant": "jll",
+      "site": "JLLCareers",
+      "base": "https://jll.wd1.myworkdayjobs.com",
+      "search": "Gurugram",
+      "country": "India",
+      "max_jobs": 100
+    },
+    {
+      "name": "Fidelity International",
+      "type": "workday",
+      "tenant": "fil",
+      "site": "001",
+      "base": "https://fil.wd3.myworkdayjobs.com",
+      "search": "Gurgaon",
+      "country": "India",
       "max_jobs": 100
     }
   ],

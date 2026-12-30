@@ -42,3 +42,16 @@ class Integration(unittest.TestCase):
         self.assertEqual(job_sources.retry_delay('30', 1), 30)
         with self.assertRaises(job_sources.SourceError):
             job_sources.retry_delay('500', 0)
+
+    def test_negative_cache(self):
+        cfg = job_watch.load_config()
+        src = next(s for s in cfg['sources'] if s['name'] == 'S&P Global')
+        job = dict(title='Data Analyst', location='Gurugram', url='https://example.org/job')
+        rejected = {}
+        with patch.dict(job_watch.FETCHERS, workday=lambda s: iter([job])), patch(
+                'job_sources.enrich_workday', return_value=dict(job, description='7 years of experience')) as fetch:
+            for _ in range(2):
+                self.assertIsNone(job_watch.collect(src, cfg, rejected)[1])
+            self.assertEqual(fetch.call_count, 1)
+            job_watch.collect(src, dict(cfg, candidate_years=2), rejected)
+            self.assertEqual(fetch.call_count, 2)

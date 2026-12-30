@@ -68,9 +68,9 @@ Example source entries (replace IDs with those from the employer's official boar
 {"name":"Example Workday","type":"workday","base":"https://acme.wd3.myworkdayjobs.com","tenant":"acme","site":"Careers"}
 ```
 
-Add entries to `sources` in `config.json`, keeping valid JSON commas. Set `country` to `India` and add an official `career_url`. Workday discovers the public India country facet when provided, then checks locations locally. It fetches exact posting dates and descriptions for plausible NCR/role candidates, including multi-location postings. `"fetch_details": true` requests details for every result and can be slow. Any explicit `max_jobs` cap reports truncation rather than silently claiming complete coverage.
+Add entries to `sources` in `config.json`, keeping valid JSON commas. Set `country` to `India` and add an official `career_url`. Workday uses an employer-specific city query when configured. Other boards use the country facet when available. Location is checked locally again. It fetches exact posting dates and descriptions for plausible NCR/role candidates, including multi-location postings. `"fetch_details": true` requests details for every result and can be slow. Any explicit `max_jobs` cap reports truncation rather than silently claiming complete coverage.
 
-The watchlist covers 29 companies, with 23 automated sources and six manual career pages. New Workday feeds include United Airlines, Barclays, BlackRock, Mobility Global, Genpact, Ameriprise, Bank of America and Empower. Some feeds use city search terms and a 100-result cap. Check the corresponding employer site if the scan reports a source error or truncation. LinkedIn links are for manual review.
+The watchlist covers 31 companies, with 25 automated sources and six manual career pages. New Workday feeds include United Airlines, Barclays, BlackRock, Mobility Global, Genpact, Ameriprise, Bank of America and Empower. Some feeds use city search terms and a 100-result cap. Check the corresponding employer site if the scan reports a source error or truncation. LinkedIn links are for manual review.
 
 The default search includes today and the preceding six calendar dates in India. An older or undated posting qualifies when its employer deadline falls today or within the following seven days. Date-only deadlines include the entire India closing day. Explicit timestamps expire at the specified instant. Discovery and update times do not establish freshness.
 
@@ -107,3 +107,12 @@ python3 -m unittest discover -s tests
 ```
 
 Always verify the employer, job location, experience, graduation/batch, and application deadline on the official posting before applying. Never pay a recruiter or employer to apply.
+
+
+## Dashboard discoveries
+
+The Pages build merges verified public vacancies from discoveries.json with the current scan. The dashboard offers Workday, Agent finds, Google Forms, Research and Closing soon filters. Google Forms need a public notice, and research jobs need an explicit closing date. The date window and seven-day verification limit apply on every build. Use python3 discoveries.py --import-file PATH to validate and merge an array of public records. Review the diff for private data before committing. Never include applicant details or email contents.
+
+The cloud search and device sync run separately. The device sync reads recent reports and pushes only the public discovery file. If the device is offline, the employer scans continue in Actions. The dashboard shows the agent check date on each card.
+
+15 Workday sources share request pacing and respect Retry-After. Previously rejected detail checks expire after four hours, and changes to the search policy or listing invalidate the cache. Matching roles are rechecked. S&P Global uses SPGI_Careers. BlackRock falls back to the first two public search pages when Workday fails. ZS maintenance is shown as an outage. Agent finds never change an employer feed's health status.
