@@ -55,3 +55,10 @@ class Integration(unittest.TestCase):
             self.assertEqual(fetch.call_count, 1)
             job_watch.collect(src, dict(cfg, candidate_years=2), rejected)
             self.assertEqual(fetch.call_count, 2)
+
+    def test_shared_region_is_spaced(self):
+        with patch.object(job_sources, '_region_ready', {}), patch.object(job_sources, '_next_request', 0), \
+                patch.object(job_sources.time, 'monotonic', return_value=100), patch.object(job_sources.time, 'sleep') as wait:
+            job_sources.pace('a.wd5.myworkdayjobs.com')
+            job_sources.pace('b.wd5.myworkdayjobs.com')
+            wait.assert_called_once_with(9)

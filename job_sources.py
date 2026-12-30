@@ -32,14 +32,18 @@ class SourceTruncatedError(SourceError):
 
 _pace_lock = threading.Lock()
 _next_request = 0.0
+_region_ready = {}
 
 
-def pace(seconds):
+def pace(host):
     global _next_request
     with _pace_lock:
         now = time.monotonic()
-        wait = max(0, _next_request - now)
-        _next_request = now + wait + seconds
+        region = host.split('.', 1)[-1]
+        slot = max(now, _next_request, _region_ready.get(region, 0))
+        wait = slot - now
+        _next_request = slot + 3.5
+        _region_ready[region] = slot + 9
     if wait:
         time.sleep(wait)
 
@@ -69,7 +73,7 @@ def _request(url, data=None, *, timeout=TIMEOUT, retries=RETRIES):
 
     for attempt in range(retries + 1):
         if (urlsplit(url).hostname or '').endswith('.myworkdayjobs.com'):
-            pace(3.5)
+            pace(urlsplit(url).hostname)
         request = Request(url, data=body, headers=headers)
         try:
             with urlopen(request, timeout=timeout) as response:
@@ -87,7 +91,10 @@ def _request(url, data=None, *, timeout=TIMEOUT, retries=RETRIES):
                 raise SourceError(
                     f"HTTP {exc.code} from {url} after {attempt + 1} attempts: {exc.reason}"
                 ) from exc
-            time.sleep(retry_delay(exc.headers.get("Retry-After") if exc.headers else None, attempt))
+            delay = retry_delay(exc.headers.get("Retry-After") if exc.headers else None, attempt)
+            if exc.code == 429:
+                delay = max(delay, 20 * (attempt + 1))
+            time.sleep(delay)
         except SourceError:
             raise
         except (TimeoutError, URLError) as exc:

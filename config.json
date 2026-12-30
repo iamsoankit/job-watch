@@ -155,7 +155,8 @@
       "base": "https://harriscomputer.wd3.myworkdayjobs.com",
       "tenant": "harriscomputer",
       "site": "Altera",
-      "country": "India"
+      "country": "India",
+      "search": "India"
     },
     {
       "name": "CSG",
@@ -163,7 +164,8 @@
       "base": "https://csgi.wd5.myworkdayjobs.com",
       "tenant": "csgi",
       "site": "CSGCareers",
-      "country": "India"
+      "country": "India",
+      "search": "India"
     },
     {
       "name": "American Express",
@@ -261,7 +263,7 @@
       "tenant": "mobility",
       "site": "mobility",
       "country": "India",
-      "search": "",
+      "search": "Gurugram",
       "max_jobs": 100
     },
     {

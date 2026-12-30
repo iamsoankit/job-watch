@@ -83,6 +83,7 @@ def company_metadata(records):
         if record.get('status') == 'error' and record.get('type') in ('workday', 'zs'):
             reason = str(record.get('error'))
             company['issue'] = ('Employer maintenance' if 'maintenance' in reason else
+                                'Partial scan' if record.get('count') else
                                 'Rate limited' if '429' in reason else
                                 'Partial scan' if 'truncated' in reason else 'Feed unavailable')
         checked_at = record.get('checked_at')
