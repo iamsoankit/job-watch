@@ -11,6 +11,7 @@ from urllib.parse import urlsplit
 
 import job_watch
 import discoveries
+import cloud_feed
 
 
 ROOT = Path(__file__).resolve().parent
@@ -162,7 +163,7 @@ def daily_report(snapshot):
         row['days_left'] = job_watch.closing_days(job, as_of)
         rows.append(row)
     rows.sort(key=lambda row: row['days_left'] if row['days_left'] is not None else 99999)
-    return {'date_ist': as_of.astimezone(job_watch.IST).date().isoformat(),
+    return {'agent_sync': snapshot['automation'].get('agent'), 'date_ist': as_of.astimezone(job_watch.IST).date().isoformat(),
             'last_scan': snapshot['last_scan'], 'count': len(rows), 'jobs': rows,
             'sources': {s['name']: s.get('status') for s in snapshot['sources'] if s.get('name')}}
 
@@ -193,8 +194,11 @@ def publish(output_dir, state=None, static_dir=STATIC_DIR, published_at=None):
 
     snapshot = build_snapshot(job_watch.state() if state is None else state, published_at)
     if state is None:
-        discoveries.merge(snapshot, json.loads(discoveries.PATH.read_text()),
-                          job_watch.parsed_date(snapshot['automation']['published_at']))
+        now = job_watch.parsed_date(snapshot['automation']['published_at'])
+        if cloud_feed.URL_FILE.exists():
+            cloud_feed.synchronize(snapshot, now)
+        else:
+            discoveries.merge(snapshot, json.loads(discoveries.PATH.read_text()), now)
     (output_dir / 'state.json').write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     (output_dir / 'daily.json').write_text(json.dumps(daily_report(snapshot), indent=2) + '\n', encoding='utf-8')
     (output_dir / '.nojekyll').touch()

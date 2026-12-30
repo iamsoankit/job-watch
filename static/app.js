@@ -35,7 +35,12 @@
       : automation.mode === 'local'
         ? `${automation.message || `Automatic discovery${automation.interval_minutes ? ` every ${automation.interval_minutes} minutes` : ' is scheduled'}`}${nextScan ? ` · next check ${nextScan.toLocaleString()}` : ''}`
         : state.scanning ? 'Your sources are being checked now.' : scanDate ? `Last checked ${relativeDate(scanDate.toISOString()).toLowerCase()}.` : 'Your search, ready when you are.';
-    $('#scan-summary-text').textContent = label;
+    const sync = automation.agent;
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' });
+    const origin = sync?.status === 'cached' ? 'Backup feed' : sync?.report_date === today ? 'Cloud sync' : 'Latest agent report';
+    $('#scan-summary-text').textContent = sync
+      ? `${origin} · ${sync.report_date || 'date unavailable'} · ${sync.active} agent listings`
+      : label;
     const button = $('#scan-button'); button.disabled = state.readOnly || state.scanning || state.busy; button.hidden = state.readOnly; button.querySelector('span').textContent = state.scanning ? 'Scanning…' : 'Scan for jobs';
     $('#read-only-notice').hidden = !state.readOnly;
   }
