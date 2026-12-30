@@ -33,7 +33,7 @@
         </div>
         <div class="scan-summary" id="scan-summary" aria-live="polite"><span class="summary-icon" aria-hidden="true">↗</span><span id="scan-summary-text">Your search, ready when you are.</span></div>
       </section>
-      <p class="read-only-notice" id="read-only-notice" hidden>Auto-updated discovery view; track applications locally.</p>
+      <p class="read-only-notice" id="read-only-notice" hidden>Employer feeds and agent discoveries • Confirm eligibility and closing times on the original notice.</p>
 
       <section class="metrics" aria-label="Job search overview">
         <article class="metric-card metric-highlight"><div class="metric-top"><span>Active opportunities</span><span class="metric-icon">◈</span></div><strong id="metric-active">—</strong><small>roles in your workspace</small></article>
@@ -49,6 +49,7 @@
               <div><p class="eyebrow eyebrow-small">YOUR OPPORTUNITY BOARD</p><h2 id="jobs-heading">Find your fit <span class="count-pill" id="job-count">0</span></h2></div>
               <label class="sort-wrap"><span class="sr-only">Sort jobs</span><select id="sort-select"><option value="fresh">Recently discovered</option><option value="score">Highest priority</option><option value="title">Role A–Z</option></select></label>
             </div>
+            <div id="kinds" aria-label="Opportunity type" role="group"></div>
             <div class="filters">
               <label class="search-field"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.8" cy="8.8" r="5.8"/><path d="m13.2 13.2 4 4"/></svg><span class="sr-only">Search roles</span><input id="search-input" type="search" placeholder="Search title, company, or keyword…" autocomplete="off"></label>
               <label class="filter-select"><span class="sr-only">Filter by status</span><select id="status-filter"><option value="all">All statuses</option><option value="new">New</option><option value="saved">Saved</option><option value="applied">Applied</option><option value="interview">Interview</option><option value="rejected">Rejected</option><option value="archived">Archived</option></select></label>

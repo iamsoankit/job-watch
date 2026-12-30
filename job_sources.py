@@ -8,6 +8,8 @@ from datetime import datetime, timezone
 import json
 import re
 import time
+import threading
+from email.utils import parsedate_to_datetime
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, urlopen
@@ -28,6 +30,35 @@ class SourceTruncatedError(SourceError):
     """Raised when an explicitly configured maximum limits a result set."""
 
 
+_pace_lock = threading.Lock()
+_next_request = 0.0
+
+
+def pace(seconds):
+    global _next_request
+    with _pace_lock:
+        now = time.monotonic()
+        wait = max(0, _next_request - now)
+        _next_request = now + wait + seconds
+    if wait:
+        time.sleep(wait)
+
+
+def retry_delay(header, attempt):
+    delay = 5 * 2 ** attempt
+    if header:
+        try:
+            delay = max(delay, float(header))
+        except ValueError:
+            try:
+                delay = max(delay, parsedate_to_datetime(header).timestamp() - time.time())
+            except (TypeError, ValueError, OverflowError):
+                pass
+    if delay > 90:
+        raise SourceError('Server requested extended cooldown. Retry on a later scan.')
+    return delay
+
+
 def _request(url, data=None, *, timeout=TIMEOUT, retries=RETRIES):
     """Request JSON, retrying transient HTTP failures a bounded number of times."""
     body = None
@@ -37,11 +68,16 @@ def _request(url, data=None, *, timeout=TIMEOUT, retries=RETRIES):
         headers["Content-Type"] = "application/json"
 
     for attempt in range(retries + 1):
+        if (urlsplit(url).hostname or '').endswith('.myworkdayjobs.com'):
+            pace(3.5)
         request = Request(url, data=body, headers=headers)
         try:
             with urlopen(request, timeout=timeout) as response:
                 try:
-                    return json.loads(response.read().decode("utf-8"))
+                    body_text = response.read().decode("utf-8")
+                    if 'System Temporarily Unavailable | ZS' in body_text:
+                        raise SourceError("ZS careers is under maintenance")
+                    return json.loads(body_text)
                 except (UnicodeDecodeError, json.JSONDecodeError) as exc:
                     raise SourceError(f"Invalid JSON response from {url}: {exc}") from exc
         except HTTPError as exc:
@@ -51,14 +87,9 @@ def _request(url, data=None, *, timeout=TIMEOUT, retries=RETRIES):
                 raise SourceError(
                     f"HTTP {exc.code} from {url} after {attempt + 1} attempts: {exc.reason}"
                 ) from exc
-            delay = RETRY_DELAY
-            retry_after = exc.headers.get("Retry-After") if exc.headers else None
-            if retry_after:
-                try:
-                    delay = min(2.0, max(0.0, float(retry_after)))
-                except ValueError:
-                    pass
-            time.sleep(delay)
+            time.sleep(retry_delay(exc.headers.get("Retry-After") if exc.headers else None, attempt))
+        except SourceError:
+            raise
         except (TimeoutError, URLError) as exc:
             if attempt == retries:
                 raise SourceError(
@@ -267,7 +298,7 @@ def fetch_workday(src):
     yielded = 0
     total = None
     facets = {}
-    if src.get('country'):
+    if src.get('country') and not src.get('search'):
         discovery = _request(api, {'appliedFacets': {}, 'limit': 1, 'offset': 0, 'searchText': src.get('search', '')})
         facets = _country_filter(discovery.get('facets') or [], src['country'])
 
@@ -284,7 +315,9 @@ def fetch_workday(src):
                 total = int(data["total"])
             except (TypeError, ValueError) as exc:
                 raise SourceError(f"Workday API returned invalid total: {data['total']!r}") from exc
-        postings = data.get("jobPostings", [])
+        if not isinstance(data.get("jobPostings"), list):
+            raise SourceError("Workday search did not return a postings list")
+        postings = data["jobPostings"]
         if not postings:
             if total is not None and offset < total:
                 raise SourceError(f"Workday pagination stopped at {offset} postings before total {total}")

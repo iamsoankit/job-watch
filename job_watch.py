@@ -427,6 +427,13 @@ def collect(src, cfg=None):
             jobs.append({**job, 'source': src['name']})
     except Exception as exc:
         error = f'{type(exc).__name__}: {exc}'
+        if src.get('fallback') == 'blackrock':
+            from blackrock import fetch
+            try:
+                jobs = [{**job, 'source': src['name']} for job in fetch()]
+                error = None
+            except Exception as fallback_error:
+                error += f' / BlackRock fallback: {fallback_error}'
     return jobs, error
 
 

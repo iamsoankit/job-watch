@@ -54,6 +54,19 @@
   }
   const statusName = (status) => ({ new: 'New', saved: 'Saved', applied: 'Applied', interview: 'Interview', rejected: 'Rejected', archived: 'Archived' }[status] || 'New');
   const icon = (name) => ({ pin: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 6.7c0 3.2-5 7.3-5 7.3S3 9.9 3 6.7a5 5 0 1 1 10 0Z"/><circle cx="8" cy="6.5" r="1.5"/></svg>', clock: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.3 1.5"/></svg>', bookmark: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5h8v11l-4-2.7-4 2.7z"/></svg>', external: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M9 2.5h4.5V7M13.2 2.8 7.5 8.5"/><path d="M12 9v3.5a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1H7"/></svg>' }[name] || '');
+  let kind = 'All';
+  const categories = {
+    All: () => true,
+    Workday: j => safeCareerURL(j.url) && new URL(j.url).hostname.endsWith('.myworkdayjobs.com'),
+    'Agent finds': j => j.agent,
+    'Google Forms': j => j.form,
+    Research: j => j.kind === 'Research',
+    'Closing soon': j => j.closing_soon
+  };
+  $('#kinds').addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (button) { kind = button.dataset.kind; renderJobs(); }
+  });
   function renderJobs() {
     const list = $('#job-list'); const term = $('#search-input').value.trim().toLowerCase(); const status = $('#status-filter').value; const location = $('#location-filter').value; const sort = $('#sort-select').value;
     const candidates = status === 'archived' ? state.jobs : visibleJobs();
@@ -71,8 +84,12 @@
       if (!date) return includeUnknownDate;
       return ageLimit === 'all' || day(now) - day(date.getTime()) < Number(ageLimit);
     });
+    $('#kinds').innerHTML = Object.entries(categories).map(([name, predicate]) =>
+      `<button type="button" data-kind="${name}" aria-pressed="${kind === name}">${name} · ${jobs.filter(predicate).length}</button>`).join('');
+    jobs = jobs.filter(categories[kind]);
     if (term) jobs = jobs.filter((job) => [job.title, job.source, job.location, job.description, ...(job.reasons || []), ...listValue(job.profile_matches), ...listValue(job.profile_gaps)].some((value) => String(value || '').toLowerCase().includes(term)));
     jobs.sort((a, b) => sort === 'score' ? (Number(b.score) || 0) - (Number(a.score) || 0) || (asDate(b.first_seen)?.getTime() || 0) - (asDate(a.first_seen)?.getTime() || 0) : sort === 'title' ? String(a.title || '').localeCompare(String(b.title || '')) : (asDate(b.first_seen)?.getTime() || asDate(b.posted_at)?.getTime() || 0) - (asDate(a.first_seen)?.getTime() || asDate(a.posted_at)?.getTime() || 0));
+    if (kind === 'Closing soon') jobs.sort((a, b) => String(a.deadline).localeCompare(String(b.deadline)));
     $('#job-count').textContent = jobs.length;
     $('#results-note').textContent = jobs.length ? `Showing ${jobs.length} ${jobs.length === 1 ? 'opportunity' : 'opportunities'}${term || status !== 'all' || location !== 'all' ? ' matching your filters' : ''}.` : '';
     if (!jobs.length) {
@@ -90,7 +107,7 @@
       const id = escapeHTML(job.id); const link = safeURL(job.url); const score = Number(job.score); const exp = job.experience || {};
       const experience = exp.label || (exp.minimum !== null && exp.minimum !== undefined ? `${exp.minimum}+ yrs` : 'Experience not listed');
       const reasons = listValue(job.reasons).slice(0, 4).map((reason) => `<span class="reason-chip">${escapeHTML(reason)}</span>`).join('');
-      const description = job.description ? `<p class="job-description">${escapeHTML(String(job.description).length > 360 ? `${String(job.description).slice(0, 360).trim()}…` : job.description)}</p>` : '';
+      const description = job.agent ? `<p class="job-description">${escapeHTML(job.summary)}</p>` : job.description ? `<p class="job-description">${escapeHTML(String(job.description).length > 360 ? `${String(job.description).slice(0, 360).trim()}…` : job.description)}</p>` : '';
       const postedDate = asDate(job.posted_at);
       const posted = postedDate ? `${postedDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })} · ${relativeDate(postedDate.toISOString())}` : 'Posting date unavailable';
       const dateBasis = ['published', 'posted_date'].includes(job.date_basis) ? ' · source posting date' : job.date_basis && job.date_basis !== 'unknown' ? ` · ${String(job.date_basis)}` : '';
@@ -101,8 +118,10 @@
       const profileLabel = listValue(state.settings?.profile?.skills).length ? (matches ? 'Profile skills matched' : 'Review profile fit') : 'No skills supplied yet';
       const eligibility = job.eligibility === 'confirmed' ? 'Eligibility signals fit' : 'Review eligibility on employer page';
       const selectOptions = ['new', 'saved', 'applied', 'interview', 'rejected', 'archived'].map((value) => `<option value="${value}" ${job.status === value ? 'selected' : ''}>${statusName(value)}</option>`).join('');
-      const trackActions = state.readOnly ? '' : `<button class="action-button ${job.status === 'saved' ? 'is-saved' : ''}" type="button" data-action="save" aria-pressed="${job.status === 'saved'}">${icon('bookmark')} ${job.status === 'saved' ? 'Saved' : 'Save'}</button>${job.status !== 'applied' ? '<button class="action-button" type="button" data-action="applied">Mark applied</button>' : ''}<button class="notes-toggle" type="button" data-action="notes" aria-expanded="false">${job.notes ? 'Edit note' : '+ Note'}</button><label class="sr-only" for="status-${id}">Update status for ${escapeHTML(job.title || 'role')}</label><select class="job-status" id="status-${id}" data-action="status">${selectOptions}</select>`;
-      return `<article class="job-card" data-job-id="${id}"><div class="job-card-main"><div class="job-heading"><p class="company-name">${escapeHTML(job.source || 'Career source')}</p><h3 class="job-title">${escapeHTML(job.title || 'Untitled role')}</h3><div class="job-meta"><span>${icon('pin')} ${escapeHTML(job.location || 'Location not provided')}</span><span>${icon('clock')} Posted ${escapeHTML(posted)}${escapeHTML(dateBasis)}</span><span>Discovered ${escapeHTML(discovered)}</span><span>${escapeHTML(experience)}</span>${job.deadline ? `<span>Closes ${escapeHTML(job.deadline)}</span>` : ''}</div></div>${Number.isFinite(score) ? `<span class="job-score"><b>${Math.round(score)} / 100</b> priority</span>` : ''}</div>${reasons || matches || gaps ? `<div class="job-reasons">${reasons}${matches}${gaps}</div>` : ''}<p class="eligibility-note">${escapeHTML(eligibility)}${job.eligibility === 'review' ? ` · ${escapeHTML(listValue(job.reasons).join('; '))}` : ''}</p><p class="eligibility-note profile-note">${escapeHTML(profileLabel)}</p>${description}<div class="job-actions">${apply}${trackActions}</div><div class="notes-host"></div></article>`;
+      const links = [['Google Form', job.form], ['Original notice', job.notice]].map(([label, url]) =>
+        url && safeCareerURL(url) && url !== job.url ? `<a class="action-button" href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">${label}</a>` : '').join('');
+      const trackActions = state.readOnly || job.agent ? '' : `<button class="action-button ${job.status === 'saved' ? 'is-saved' : ''}" type="button" data-action="save" aria-pressed="${job.status === 'saved'}">${icon('bookmark')} ${job.status === 'saved' ? 'Saved' : 'Save'}</button>${job.status !== 'applied' ? '<button class="action-button" type="button" data-action="applied">Mark applied</button>' : ''}<button class="notes-toggle" type="button" data-action="notes" aria-expanded="false">${job.notes ? 'Edit note' : '+ Note'}</button><label class="sr-only" for="status-${id}">Update status for ${escapeHTML(job.title || 'role')}</label><select class="job-status" id="status-${id}" data-action="status">${selectOptions}</select>`;
+      return `<article class="job-card" data-job-id="${id}"><div class="job-card-main"><div class="job-heading"><p class="company-name">${escapeHTML(job.source || 'Career source')}</p><h3 class="job-title">${escapeHTML(job.title || 'Untitled role')}</h3><div class="job-meta"><span>${icon('pin')} ${escapeHTML(job.location || 'Location not provided')}</span><span>${icon('clock')} Posted ${escapeHTML(posted)}${escapeHTML(dateBasis)}</span><span>Discovered ${escapeHTML(discovered)}</span><span>${escapeHTML(experience)}</span>${job.deadline ? `<span>Closes ${escapeHTML(job.deadline)}</span>` : ''}</div></div>${Number.isFinite(score) ? `<span class="job-score"><b>${Math.round(score)} / 100</b> priority</span>` : ''}</div>${reasons || matches || gaps ? `<div class="job-reasons">${reasons}${matches}${gaps}</div>` : ''}<p class="eligibility-note">${escapeHTML(eligibility)}${job.eligibility === 'review' ? ` · ${escapeHTML(listValue(job.reasons).join('; '))}` : ''}</p><p class="eligibility-note profile-note">${escapeHTML(job.agent ? 'Agent checked ' + job.checked : profileLabel)}</p>${description}<div class="job-actions">${apply}${links}${trackActions}</div><div class="notes-host"></div></article>`;
     }).join('');
     list.setAttribute('aria-busy', 'false');
   }
@@ -119,7 +138,7 @@
       const failed = ['error', 'failed', 'unhealthy'].includes(sourceState);
       const manual = sourceState === 'manual' || source.coverage === 'manual' || source.type === 'manual';
       const didCheck = Boolean(source.checked_at);
-      const status = failed ? 'Needs attention' : manual ? 'Manual only' : didCheck ? 'Ready' : 'Not checked';
+      const status = failed ? source.issue || 'Needs attention' : manual ? 'Manual only' : didCheck ? 'Ready' : 'Not checked';
       const counts = didCheck ? `${Number(source.count) || 0} found · ${Number(source.matched) || 0} matched` : 'Raw results — · matched —';
       const manualReason = source.error || source.reason || 'Open the official career page; this source is not scanned automatically.';
       const detail = manual ? manualReason : source.error || (didCheck ? `Checked ${relativeDate(source.checked_at).toLowerCase()}` : counts);
@@ -245,7 +264,7 @@
     const button = event.target.closest('[data-action]'); if (!button) return;
     const action = button.dataset.action;
     if (action === 'scan') { startScan(); return; }
-    if (action === 'clear-filters') { $('#search-input').value = ''; $('#status-filter').value = 'all'; $('#location-filter').value = 'all'; $('#job-scope').value = 'current'; renderJobs(); return; }
+    if (action === 'clear-filters') { kind = 'All'; $('#search-input').value = ''; $('#status-filter').value = 'all'; $('#location-filter').value = 'all'; $('#job-scope').value = 'current'; renderJobs(); return; }
     if (action === 'reload') { loadState(); return; }
     const card = button.closest('[data-job-id]'); if (!card) return;
     const job = state.jobs.find((item) => String(item.id) === card.dataset.jobId); if (!job) return;

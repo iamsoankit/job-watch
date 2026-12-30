@@ -75,9 +75,13 @@
   "sources": [
     {
       "name": "S&P Global",
-      "type": "spglobal",
+      "type": "workday",
       "country": "India",
-      "career_url": "https://careers.spglobal.com/jobs?country=India"
+      "career_url": "https://spgi.wd5.myworkdayjobs.com/SPGI_Careers",
+      "base": "https://spgi.wd5.myworkdayjobs.com",
+      "site": "SPGI_Careers",
+      "tenant": "spgi",
+      "search": "Gurugram"
     },
     {
       "name": "ZS Associates",
@@ -163,7 +167,8 @@
       "tenant": "adobe",
       "site": "external_experienced",
       "country": "India",
-      "career_url": "https://adobe.wd5.myworkdayjobs.com/external_experienced"
+      "career_url": "https://adobe.wd5.myworkdayjobs.com/external_experienced",
+      "search": "Noida"
     },
     {
       "name": "Gartner",
@@ -172,7 +177,8 @@
       "tenant": "gartner",
       "site": "EXT",
       "country": "India",
-      "career_url": "https://gartner.wd5.myworkdayjobs.com/EXT"
+      "career_url": "https://gartner.wd5.myworkdayjobs.com/EXT",
+      "search": "Gurgaon"
     },
     {
       "name": "Mastercard",
@@ -244,7 +250,9 @@
       "site": "BlackRock_Professional",
       "country": "India",
       "search": "Gurgaon",
-      "max_jobs": 100
+      "max_jobs": 100,
+      "fallback": "blackrock",
+      "career_url": "https://careers.blackrock.com/search-jobs/Gurgaon"
     },
     {
       "name": "Mobility Global",

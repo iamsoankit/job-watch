@@ -10,6 +10,7 @@ import shutil
 from urllib.parse import urlsplit
 
 import job_watch
+import discoveries
 
 
 ROOT = Path(__file__).resolve().parent
@@ -79,6 +80,11 @@ def company_metadata(records):
         for key in ('count', 'matched'):
             if type(record.get(key)) is int and record[key] >= 0:
                 company[key] = record[key]
+        if record.get('status') == 'error' and record.get('type') in ('workday', 'zs'):
+            reason = str(record.get('error'))
+            company['issue'] = ('Employer maintenance' if 'maintenance' in reason else
+                                'Rate limited' if '429' in reason else
+                                'Partial scan' if 'truncated' in reason else 'Feed unavailable')
         checked_at = record.get('checked_at')
         if job_watch.parsed_date(checked_at):
             company['checked_at'] = checked_at
@@ -147,7 +153,7 @@ def build_snapshot(state, published_at=None):
 
 def daily_report(snapshot):
     as_of = job_watch.parsed_date(snapshot['automation']['published_at'])
-    fields = ('source', 'title', 'location', 'url', 'posted_at', 'deadline', 'closing_soon')
+    fields = ('source', 'title', 'location', 'url', 'posted_at', 'deadline', 'closing_soon', 'kind', 'agent', 'form', 'notice', 'checked', 'summary', 'date_basis')
     rows = []
     for job in snapshot['jobs']:
         row = {key: job.get(key) for key in fields}
@@ -185,6 +191,9 @@ def publish(output_dir, state=None, static_dir=STATIC_DIR, published_at=None):
     index_path.write_text(html, encoding='utf-8')
 
     snapshot = build_snapshot(job_watch.state() if state is None else state, published_at)
+    if state is None:
+        discoveries.merge(snapshot, json.loads(discoveries.PATH.read_text()),
+                          job_watch.parsed_date(snapshot['automation']['published_at']))
     (output_dir / 'state.json').write_text(json.dumps(snapshot, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     (output_dir / 'daily.json').write_text(json.dumps(daily_report(snapshot), indent=2) + '\n', encoding='utf-8')
     (output_dir / '.nojekyll').touch()

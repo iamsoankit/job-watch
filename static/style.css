@@ -16,3 +16,9 @@
 .linkedin-guide summary { cursor: pointer; font-weight: 600; }
 .linkedin-guide ol { padding-left: 1.2rem; margin: 0.6rem 0; }
 .linkedin-guide li { margin-bottom: 0.4rem; }
+
+#kinds{display:flex;flex-wrap:wrap;gap:7px;margin-top:18px}
+#kinds button{border-radius:20px;border:1px solid var(--line);background:white;color:var(--teal-dark);font-family:inherit;font-size:12px;font-weight:600;padding:7px 11px;cursor:pointer}
+#kinds button[aria-pressed=true]{background:var(--teal-dark);color:white}
+.filters,.job-actions{flex-wrap:wrap}
+.jobs-panel .job-description,.jobs-panel .job-meta,.jobs-panel .action-button{font-size:12px}
