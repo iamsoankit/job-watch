@@ -45,3 +45,15 @@ class SyncTests(unittest.TestCase):
         parsed = cloud_feed.parse(data, NOW)
         self.assertEqual(parsed['rejected'], 1)
         self.assertEqual(parsed['rows'][0]['notice'], research['url'])
+
+    def test_same_day_replacement_and_link_deduplication(self):
+        first = page(ROW)
+        second = page(dict(ROW, title='Updated title', url='https://example.org/new'))
+        with tempfile.TemporaryDirectory() as tmp, patch.object(job_watch, 'DB_PATH', Path(tmp)/'test.db'), \
+                patch.object(cloud_feed, 'download', side_effect=[first, second, TimeoutError()]):
+            for expected in ('job', 'new', 'new'):
+                snapshot = {'automation': {}, 'jobs': []}
+                cloud_feed.synchronize(snapshot, NOW)
+                self.assertEqual([j['url'] for j in snapshot['jobs']], ['https://example.org/' + expected])
+        from discoveries import key
+        self.assertEqual(key(ROW['url']), key(ROW['url'] + '/'))
