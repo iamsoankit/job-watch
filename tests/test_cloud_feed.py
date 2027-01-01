@@ -37,3 +37,11 @@ class SyncTests(unittest.TestCase):
                 cloud_feed.synchronize(snapshot, day)
                 self.assertEqual(snapshot['automation']['agent']['status'], status)
                 self.assertEqual(len(snapshot['jobs']), n)
+
+    def test_official_notice_and_isolated_failures(self):
+        research = dict(ROW, kind='Research', url='https://example.ac.in/notice.pdf')
+        invalid = html.escape(json.dumps(dict(ROW, summary='Your academic profile')))
+        data = page(research).replace('<p>END 1', '<p>' + invalid + '</p><p>END 2')
+        parsed = cloud_feed.parse(data, NOW)
+        self.assertEqual(parsed['rejected'], 1)
+        self.assertEqual(parsed['rows'][0]['notice'], research['url'])

@@ -37,7 +37,7 @@
         : state.scanning ? 'Your sources are being checked now.' : scanDate ? `Last checked ${relativeDate(scanDate.toISOString()).toLowerCase()}.` : 'Your search, ready when you are.';
     const sync = automation.agent;
     const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Kolkata' });
-    const origin = sync?.status === 'cached' ? 'Backup feed' : sync?.report_date === today ? 'Cloud sync' : 'Latest agent report';
+    const origin = sync?.status === 'partial' ? 'Partial sync' : sync?.status === 'cached' ? 'Backup feed' : sync?.report_date === today ? 'Cloud sync' : 'Latest agent report';
     $('#scan-summary-text').textContent = sync
       ? `${origin} · ${sync.report_date || 'date unavailable'} · ${sync.active} agent listings`
       : label;
